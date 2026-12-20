@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Berlin cycling counts | Fictional demo</title>
+<style>
+:root{font:16px/1.5 system-ui,sans-serif;color:#172b2a;background:#eaf0e8;--ink:#163e36;--muted:#465e54;--rule:#d0ded4;--accent:#006950}
+*{box-sizing:border-box}body{margin:0}main{max-width:960px;margin:auto;padding:clamp(16px,4vw,42px)}header{background:var(--ink);color:#fff;padding:clamp(20px,4vw,40px);border-radius:18px}header p{max-width:58ch;margin:0;color:#ebf7ef}.tag{display:inline-block;padding:3px 8px;background:#d5ebd9;color:#144235;border-radius:5px;font-size:.78rem;font-weight:700;letter-spacing:.06em}h1{font-size:clamp(1.85rem,5vw,3rem);line-height:1.08;margin:10px 0 12px}h2{font-size:1.24rem;margin:0 0 4px}.panel{background:#fff;margin-top:17px;padding:clamp(13px,3vw,24px);border-radius:14px;border:1px solid var(--rule)}label{font-weight:700}select{font:inherit;color:var(--ink);border:1px solid #668a7c;border-radius:6px;padding:5px;background:#fff;margin-left:6px}.muted{color:var(--muted);margin:6px 0 14px}.bars{display:grid;gap:13px}.row{display:grid;grid-template-columns:6.2rem 1fr;column-gap:10px;align-items:center}.label{font-size:.9rem}.value{font-size:.85rem;font-weight:700}.track{height:10px;background:#e5efe9;border-radius:9px;overflow:hidden;margin-top:3px}.fill{height:100%;background:var(--accent);border-radius:9px}.partial .fill{background:#a76413}.missing .track{background:repeating-linear-gradient(135deg,#e4ebe6 0 4px,#fff 4px 8px)}table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:.88rem}th,td{padding:8px 3px;border-bottom:1px solid var(--rule);text-align:right;overflow-wrap:anywhere}th:first-child,td:first-child{text-align:left}footer{color:var(--muted);font-size:.85rem;margin:16px 0 0}
+</style>
+<main>
+<header><span class="tag">FICTIONAL DATA</span><h1>Berlin cycling counts</h1><p>Compare four sample weeks at three fictional counters. Check how many days reported before drawing conclusions from a change in average trips.</p></header>
+<section class="panel" aria-labelledby="overview">
+<h2 id="overview">Weekly average on reporting days</h2>
+<label for="station">Sample counter</label><select id="station"></select>
+<div id="chart" class="bars" aria-hidden="true" style="margin-top:14px"></div>
+<p class="muted">Green: full week. Amber: partial coverage. Stripes: no readings. Bars share the same scale across counters.</p>
+</section>
+<section class="panel" aria-labelledby="detail"><h2 id="detail">Count and coverage</h2><table aria-labelledby="detail"><thead><tr><th scope="col">Week starts</th><th scope="col">Days reported</th><th scope="col">Trips counted</th><th scope="col">Daily avg.</th></tr></thead><tbody id="rows"></tbody></table><p class="muted" id="summary" aria-live="polite"></p></section>
+<footer>Demo only. No official counts or real sites. AI-assisted portfolio project.</footer>
+</main>
+<script src="counts.js"></script>
+<script>
+const { stations, series, weekly } = CycleCounts;
+const all = series.map(weekly);
+const max = Math.max(1, ...all.flat().map(x => x.dailyMean ?? 0));
+const dates = ['Jun 1', 'Jun 8', 'Jun 15', 'Jun 22'];
+const select = document.querySelector('#station');
+stations.forEach((name, i) => select.add(new Option(name, i)));
+const add = (parent, tag, text, cls) => {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (cls) node.className = cls;
+  parent.append(node);
+  return node;
+};
+function render() {
+  const chart = document.querySelector('#chart');
+  const table = document.querySelector('#rows');
+  chart.replaceChildren(); table.replaceChildren();
+  const weeks = all[Number(select.value)];
+  weeks.forEach((x, i) => {
+    const avg = x.dailyMean === null ? 'No reading' : x.dailyMean.toFixed(1);
+    const row = add(chart, 'div', undefined, 'row ' + (!x.reported ? 'missing' : x.reported === 7 ? '' : 'partial'));
+    add(row, 'span', dates[i], 'label');
+    const measure = add(row, 'div');
+    add(measure, 'div', x.reported ? avg + ' trips/day' : avg, 'value');
+    const track = add(measure, 'div', undefined, 'track');
+    if (x.reported) add(track, 'div', undefined, 'fill').style.width = (100 * x.dailyMean / max) + '%';
+    const tr = add(table, 'tr');
+    add(tr, 'th', dates[i]).scope = 'row';
+    add(tr, 'td', x.reported + '/7');
+    add(tr, 'td', x.total === null ? 'No reading' : x.total.toLocaleString('en'));
+    add(tr, 'td', avg);
+  });
+  const incomplete = weeks.filter(x => x.reported < 7).length;
+  document.querySelector('#summary').textContent = incomplete
+    ? `${incomplete} of 4 weeks have missing readings. Totals include observed days only; compare partial weeks with care.`
+    : 'All four weeks have seven reported days.';
+}
+select.addEventListener('change', render); render();
+</script>
+</html>
